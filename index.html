@@ -185,8 +185,37 @@
   <!-- Fallback Loader (Hidden after JS initializes) -->
   <div id="loading">Loading App...</div>
 
+  <main id="auth-screen" class="hidden min-h-screen w-full items-center justify-center px-4 py-10">
+    <section class="w-full max-w-md rounded-3xl border border-gray-200 dark:border-gemini-borderDark bg-white dark:bg-gemini-surfaceDark p-6 sm:p-8 shadow-xl">
+      <div class="mb-6 text-center">
+        <h1 class="text-2xl font-semibold text-gray-900 dark:text-gray-100">chatbot_gptpro</h1>
+        <p id="auth-heading" class="mt-2 text-sm text-gray-500 dark:text-gray-400">Create an account to continue</p>
+      </div>
+      <form id="auth-form" class="space-y-4">
+        <div>
+          <label for="auth-email" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email</label>
+          <input id="auth-email" type="email" autocomplete="email" required class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-gemini-bgDark border border-gray-300 dark:border-gemini-borderDark text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label for="auth-password" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Password</label>
+          <input id="auth-password" type="password" autocomplete="new-password" minlength="8" required class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-gemini-bgDark border border-gray-300 dark:border-gemini-borderDark text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div id="auth-confirm-wrap">
+          <label for="auth-confirm-password" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Confirm password</label>
+          <input id="auth-confirm-password" type="password" autocomplete="new-password" minlength="8" required class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-gemini-bgDark border border-gray-300 dark:border-gemini-borderDark text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <p id="auth-message" class="hidden text-sm text-red-600 dark:text-red-400" role="alert"></p>
+        <button id="auth-submit" type="submit" class="w-full rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2.5 text-sm font-medium text-white transition">Sign up</button>
+      </form>
+      <button id="auth-mode-toggle" type="button" class="mt-4 w-full text-sm text-blue-600 dark:text-blue-400 hover:underline">Already have an account? Sign in</button>
+      <p class="mt-6 text-xs text-gray-500 dark:text-gray-400 text-center">
+        Demo browser signup only. Accounts, chats, and API settings stay in this browser and are not protected by a server.
+      </p>
+    </section>
+  </main>
+
   <!-- Main App Container: min-h-screen + flex (Mobile & Keyboard Safe) -->
-  <div id="app" class="min-h-screen w-full flex flex-col md:flex-row relative">
+  <div id="app" class="hidden min-h-screen w-full flex flex-col md:flex-row relative">
 
     <!-- Mobile Backdrop -->
     <div id="sidebar-backdrop" class="fixed inset-0 bg-black/50 z-30 hidden md:hidden transition-opacity"></div>
@@ -221,6 +250,10 @@
         <button id="theme-toggle-btn" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-200/70 dark:hover:bg-gemini-surfaceHoverDark transition">
           <span id="theme-icon">🌙</span>
           <span id="theme-label">Dark Mode</span>
+        </button>
+        <button id="logout-btn" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-200/70 dark:hover:bg-gemini-surfaceHoverDark transition">
+          <span aria-hidden="true">↪</span>
+          <span>Sign out</span>
         </button>
       </div>
     </aside>
@@ -406,6 +439,8 @@
 
       const STORAGE_KEY = 'universal-ai-chats';
       const SETTINGS_KEY = 'universal-ai-settings';
+      const ACCOUNTS_KEY = 'chatbot-gptpro-browser-accounts';
+      const SESSION_KEY = 'chatbot-gptpro-browser-session';
       const defaultSettings = {
         apiKey: '',
         model: 'deepseek/deepseek-r1:free',
@@ -416,10 +451,14 @@
       const el = (id) => document.getElementById(id);
       let chats = [];
       let activeChatId = null;
+      let currentUser = null;
       let settings = { ...defaultSettings };
       let abortController = null;
       let pendingAttachments = [];
       let editingMessage = null;
+      let authMode = 'signup';
+      let appInitialized = false;
+      let pendingLogout = false;
 
       function safeParse(value, fallback) {
         try {
@@ -429,19 +468,203 @@
         }
       }
 
+      function getAccounts() {
+        const raw = localStorage.getItem(ACCOUNTS_KEY);
+        if (!raw) return {};
+        let accounts;
+        try {
+          accounts = JSON.parse(raw);
+        } catch {
+          throw new Error("Could not read saved browser accounts. Clear this app's site data to start over.");
+        }
+        if (!accounts || typeof accounts !== 'object' || Array.isArray(accounts)) {
+          throw new Error("Saved browser accounts are invalid. Clear this app's site data to start over.");
+        }
+        return accounts;
+      }
+
+      function bytesToHex(bytes) {
+        return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+      }
+
+      function hexToBytes(hex) {
+        return new Uint8Array(hex.match(/.{2}/g).map((byte) => Number.parseInt(byte, 16)));
+      }
+
+      async function hashPassword(password, salt) {
+        if (!window.crypto?.subtle || !window.crypto?.getRandomValues) {
+          throw new Error('Password hashing is unavailable. Open this app over HTTPS in a modern browser.');
+        }
+        const key = await window.crypto.subtle.importKey(
+          'raw',
+          new TextEncoder().encode(password),
+          'PBKDF2',
+          false,
+          ['deriveBits']
+        );
+        const bits = await window.crypto.subtle.deriveBits({
+          name: 'PBKDF2',
+          salt,
+          iterations: 210000,
+          hash: 'SHA-256'
+        }, key, 256);
+        return bytesToHex(new Uint8Array(bits));
+      }
+
+      function setAuthMessage(message) {
+        const messageElement = el('auth-message');
+        messageElement.textContent = message;
+        messageElement.classList.toggle('hidden', !message);
+      }
+
+      function setAuthMode(mode) {
+        authMode = mode;
+        const signingUp = mode === 'signup';
+        el('auth-heading').textContent = signingUp ? 'Create an account to continue' : 'Sign in to continue';
+        el('auth-submit').textContent = signingUp ? 'Sign up' : 'Sign in';
+        el('auth-mode-toggle').textContent = signingUp
+          ? 'Already have an account? Sign in'
+          : 'New here? Create an account';
+        el('auth-confirm-wrap').classList.toggle('hidden', !signingUp);
+        el('auth-confirm-password').required = signingUp;
+        el('auth-confirm-password').disabled = !signingUp;
+        el('auth-password').autocomplete = signingUp ? 'new-password' : 'current-password';
+        setAuthMessage('');
+      }
+
+      function showAuthScreen() {
+        el('app').classList.add('hidden');
+        el('auth-screen').classList.remove('hidden');
+        el('auth-screen').classList.add('flex');
+      }
+
+      function migrateLegacyData(userId, isFirstAccount) {
+        if (!isFirstAccount) return [];
+        const migratedKeys = [];
+        for (const key of [STORAGE_KEY, SETTINGS_KEY]) {
+          const value = localStorage.getItem(key);
+          if (value !== null) {
+            localStorage.setItem(`${key}:${userId}`, value);
+            migratedKeys.push(key);
+          }
+        }
+        return migratedKeys;
+      }
+
+      function startApp(account) {
+        currentUser = account;
+        sessionStorage.setItem(SESSION_KEY, account.id);
+        el('auth-screen').classList.add('hidden');
+        el('auth-screen').classList.remove('flex');
+        el('app').classList.remove('hidden');
+        if (!appInitialized) {
+          init();
+          appInitialized = true;
+          return;
+        }
+        loadState();
+        activeChatId = chats[0]?.id || null;
+        renderChatList();
+        renderMessages();
+      }
+
+      function signOut() {
+        if (abortController) {
+          pendingLogout = true;
+          abortController.abort();
+          return;
+        }
+        pendingLogout = false;
+        currentUser = null;
+        sessionStorage.removeItem(SESSION_KEY);
+        el('auth-email').value = '';
+        el('auth-password').value = '';
+        el('auth-confirm-password').value = '';
+        setAuthMode('login');
+        showAuthScreen();
+      }
+
+      function initializeAuth() {
+        el('auth-mode-toggle').addEventListener('click', () => {
+          setAuthMode(authMode === 'signup' ? 'login' : 'signup');
+        });
+        el('auth-form').addEventListener('submit', async (event) => {
+          event.preventDefault();
+          setAuthMessage('');
+          const email = el('auth-email').value.trim().toLowerCase();
+          const password = el('auth-password').value;
+          const confirmPassword = el('auth-confirm-password').value;
+          const submitButton = el('auth-submit');
+          submitButton.disabled = true;
+          try {
+            const accounts = getAccounts();
+            if (authMode === 'signup') {
+              if (password !== confirmPassword) {
+                throw new Error('Passwords do not match.');
+              }
+              if (accounts[email]) {
+                throw new Error('An account with this email already exists. Sign in instead.');
+              }
+              const salt = window.crypto.getRandomValues(new Uint8Array(16));
+              const account = {
+                id: window.crypto.randomUUID
+                  ? window.crypto.randomUUID()
+                  : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+                email,
+                salt: bytesToHex(salt),
+                passwordHash: await hashPassword(password, salt)
+              };
+              const migratedKeys = migrateLegacyData(account.id, Object.keys(accounts).length === 0);
+              accounts[email] = account;
+              localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+              for (const key of migratedKeys) localStorage.removeItem(key);
+              startApp(account);
+            } else {
+              const account = accounts[email];
+              if (!account || !account.salt || !account.passwordHash ||
+                await hashPassword(password, hexToBytes(account.salt)) !== account.passwordHash) {
+                throw new Error('Email or password is incorrect.');
+              }
+              startApp(account);
+            }
+          } catch (error) {
+            setAuthMessage(error.message || 'Could not sign in. Please try again.');
+          } finally {
+            submitButton.disabled = false;
+          }
+        });
+        el('logout-btn').addEventListener('click', signOut);
+
+        const sessionId = sessionStorage.getItem(SESSION_KEY);
+        if (sessionId) {
+          const account = Object.values(getAccounts()).find((savedAccount) => savedAccount.id === sessionId);
+          if (account) {
+            startApp(account);
+            return;
+          }
+          sessionStorage.removeItem(SESSION_KEY);
+        }
+        showAuthScreen();
+      }
+
+      function scopedStorageKey(key) {
+        if (!currentUser) throw new Error('Sign in before accessing saved app data.');
+        return `${key}:${currentUser.id}`;
+      }
+
       function loadState() {
-        const storedChats = safeParse(localStorage.getItem(STORAGE_KEY), []);
+        const storedChats = safeParse(localStorage.getItem(scopedStorageKey(STORAGE_KEY)), []);
         chats = Array.isArray(storedChats) ? storedChats : [];
-        settings = { ...defaultSettings, ...safeParse(localStorage.getItem(SETTINGS_KEY), {}) };
+        settings = { ...defaultSettings, ...safeParse(localStorage.getItem(scopedStorageKey(SETTINGS_KEY)), {}) };
         settings.visionModel = settings.visionModel || defaultSettings.visionModel;
       }
 
       function saveChats() {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
+        localStorage.setItem(scopedStorageKey(STORAGE_KEY), JSON.stringify(chats));
       }
 
       function saveSettings() {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+        localStorage.setItem(scopedStorageKey(SETTINGS_KEY), JSON.stringify(settings));
       }
 
       function escapeHtml(value) {
@@ -840,6 +1063,7 @@
           saveChats();
           renderChatList();
           renderMessages();
+          if (pendingLogout) signOut();
         }
       }
 
@@ -988,7 +1212,7 @@
       }
 
       try {
-        init();
+        initializeAuth();
         hideLoading();
       } catch (error) {
         console.error('App initialization failed:', error);
