@@ -733,9 +733,17 @@
             }
           }
         } catch (error) {
-          assistantMessage.content = error.name === 'AbortError'
-            ? 'Response stopped.'
-            : `Error: ${error.message || 'Unable to reach the AI service.'}`;
+          if (error.name === 'AbortError') {
+            assistantMessage.content = 'Response stopped.';
+          } else if (sentAttachments.some((attachment) => attachment.type.startsWith('image/')) &&
+            /no endpoints found that support image input/i.test(error.message || '')) {
+            assistantMessage.content = 'This model does not support image input. Your photo was not analyzed. Open Settings, choose a vision-capable model, and resend your photo.';
+            pendingAttachments = [...sentAttachments, ...pendingAttachments];
+            renderAttachments();
+            if (!input.value) input.value = content;
+          } else {
+            assistantMessage.content = `Error: ${error.message || 'Unable to reach the AI service.'}`;
+          }
         } finally {
           abortController = null;
           setBusy(false);
