@@ -349,7 +349,17 @@
             placeholder="deepseek/deepseek-r1:free"
             class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-gemini-bgDark border border-gray-300 dark:border-gemini-borderDark text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
-          <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Photo editing requires a model that supports image input and image generation.</p>
+        </div>
+
+        <div>
+          <label for="vision-model-input" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Vision Model for Photos</label>
+          <input
+            id="vision-model-input"
+            type="text"
+            placeholder="e.g. google/gemini-2.5-flash"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-gemini-bgDark border border-gray-300 dark:border-gemini-borderDark text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Set an OpenRouter model that supports image input. Edit Photo also needs image generation. Leave blank to use the main model.</p>
         </div>
 
         <div>
@@ -399,6 +409,7 @@
       const defaultSettings = {
         apiKey: '',
         model: 'deepseek/deepseek-r1:free',
+        visionModel: '',
         globalSystemPrompt: ''
       };
 
@@ -616,6 +627,7 @@
       function openSettings() {
         el('api-key-input').value = settings.apiKey;
         el('model-input').value = settings.model;
+        el('vision-model-input').value = settings.visionModel || '';
         el('global-system-prompt-input').value = settings.globalSystemPrompt;
         openModal(el('settings-modal'));
       }
@@ -721,8 +733,11 @@
             }
           }
 
+          const hasImageInput = sentAttachments.some((attachment) => attachment.type.startsWith('image/'));
           const requestBody = {
-            model: settings.model || defaultSettings.model,
+            model: hasImageInput
+              ? (settings.visionModel || settings.model || defaultSettings.model)
+              : (settings.model || defaultSettings.model),
             messages,
             stream: !isPhotoEdit
           };
@@ -789,15 +804,15 @@
           if (error.name === 'AbortError') {
             assistantMessage.content = 'Response stopped.';
           } else if (isPhotoEdit) {
-            assistantMessage.content = /no endpoints found that support image input/i.test(error.message || '')
-              ? 'Photo editing needs a model that supports image input and image generation. Choose a compatible model in Settings, then retry.'
+            assistantMessage.content = /no endpoints found that support image input|did not return an edited image/i.test(error.message || '')
+              ? 'Photo editing needs the Vision Model in Settings to support image input and image generation. Choose a compatible model, then retry.'
               : `Photo edit failed: ${error.message || 'Unable to reach the AI service.'}`;
             pendingAttachments = [...sentAttachments, ...pendingAttachments];
             renderAttachments();
             if (!input.value) input.value = content;
           } else if (sentAttachments.some((attachment) => attachment.type.startsWith('image/')) &&
             /no endpoints found that support image input/i.test(error.message || '')) {
-            assistantMessage.content = 'This model does not support image input. Your photo was not analyzed. Open Settings, choose a vision-capable model, and resend your photo.';
+            assistantMessage.content = 'This model does not support image input. Your photo was not analyzed. Set a vision-capable model in Settings, then resend your photo.';
             pendingAttachments = [...sentAttachments, ...pendingAttachments];
             renderAttachments();
             if (!input.value) input.value = content;
@@ -869,6 +884,7 @@
         el('save-settings-btn').addEventListener('click', () => {
           settings.apiKey = el('api-key-input').value.trim();
           settings.model = el('model-input').value.trim() || defaultSettings.model;
+          settings.visionModel = el('vision-model-input').value.trim();
           settings.globalSystemPrompt = el('global-system-prompt-input').value.trim();
           saveSettings();
           el('active-model-badge').textContent = settings.model;
