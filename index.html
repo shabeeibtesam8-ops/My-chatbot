@@ -443,7 +443,7 @@
       const SESSION_KEY = 'chatbot-gptpro-browser-session';
       const defaultSettings = {
         apiKey: '',
-        model: 'deepseek/deepseek-r1:free',
+        model: 'google/gemini-4-neon',
         visionModel: 'google/gemini-2.5-flash',
         globalSystemPrompt: ''
       };
@@ -655,7 +655,12 @@
       function loadState() {
         const storedChats = safeParse(localStorage.getItem(scopedStorageKey(STORAGE_KEY)), []);
         chats = Array.isArray(storedChats) ? storedChats : [];
-        settings = { ...defaultSettings, ...safeParse(localStorage.getItem(scopedStorageKey(SETTINGS_KEY)), {}) };
+        const storedSettings = safeParse(localStorage.getItem(scopedStorageKey(SETTINGS_KEY)), {});
+        settings = { ...defaultSettings, ...storedSettings };
+        if (settings.model === 'deepseek/deepseek-r1:free') {
+          settings.model = defaultSettings.model;
+          saveSettings();
+        }
         settings.visionModel = settings.visionModel || defaultSettings.visionModel;
       }
 
