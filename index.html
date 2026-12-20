@@ -112,11 +112,73 @@
     #system-prompt-modal {
       padding: 1rem;
     }
+    #library-modal {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      padding: 1rem;
+      box-sizing: border-box;
+    }
     #settings-modal.flex,
-    #system-prompt-modal.flex {
+    #system-prompt-modal.flex,
+    #library-modal.flex {
       display: flex;
       align-items: center;
       justify-content: center;
+    }
+    #library-modal > div {
+      width: min(42rem, calc(100vw - 2rem));
+      max-height: 85vh;
+      overflow: hidden;
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 1rem;
+      box-shadow: 0 20px 25px rgba(0, 0, 0, 0.15);
+    }
+    .dark #library-modal > div {
+      background: #1e1f20;
+      border-color: #444746;
+    }
+    #library-modal > div > div:first-child {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    .dark #library-modal > div > div:first-child {
+      border-bottom-color: #444746;
+    }
+    #library-modal > div > div:last-child {
+      max-height: calc(85vh - 73px);
+      overflow-y: auto;
+      padding: 1.5rem;
+    }
+    #library-modal #library-search {
+      box-sizing: border-box;
+      min-width: 0;
+      width: 100%;
+    }
+    #library-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+    #library-list article {
+      display: flex;
+      flex-direction: column;
+      padding: 1rem;
+      border: 1px solid #e5e7eb;
+      border-radius: 0.75rem;
+    }
+    .dark #library-list article {
+      border-color: #444746;
+    }
+    @media (max-width: 640px) {
+      #library-list {
+        grid-template-columns: 1fr;
+      }
     }
 
     /* Markdown Typography Styling */
@@ -243,6 +305,10 @@
 
       <!-- Sidebar Footer Actions -->
       <div class="p-3 border-t border-gray-200 dark:border-gemini-borderDark space-y-1">
+        <button id="open-library-btn" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-200/70 dark:hover:bg-gemini-surfaceHoverDark transition">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path stroke-linecap="round" stroke-linejoin="round" d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>Library</span>
+        </button>
         <button id="open-settings-btn" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-200/70 dark:hover:bg-gemini-surfaceHoverDark transition">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
           <span>Settings</span>
@@ -421,6 +487,36 @@
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
+
+      <!-- Prompt Library Modal -->
+      <div id="library-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+        <div class="w-full max-w-2xl max-h-[85vh] overflow-hidden bg-white dark:bg-gemini-surfaceDark rounded-2xl shadow-xl border border-gray-200 dark:border-gemini-borderDark">
+          <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gemini-borderDark">
+            <div>
+              <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">Prompt Library</h2>
+              <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Reusable prompts for your chats</p>
+            </div>
+            <button id="close-library-btn" class="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-300" aria-label="Close library">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <div class="p-6 overflow-y-auto max-h-[calc(85vh-73px)] space-y-5">
+            <div class="flex gap-2">
+              <input id="library-search" type="search" placeholder="Search prompts..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-gemini-bgDark border border-gray-300 dark:border-gemini-borderDark text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <button id="show-add-prompt-btn" type="button" class="rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2.5 text-sm font-medium text-white transition shrink-0">New Prompt</button>
+            </div>
+            <form id="add-prompt-form" class="hidden rounded-xl border border-gray-200 dark:border-gemini-borderDark p-4 space-y-3">
+              <input id="prompt-title-input" type="text" maxlength="60" required placeholder="Prompt title" class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-gemini-bgDark border border-gray-300 dark:border-gemini-borderDark text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <textarea id="prompt-body-input" rows="4" required placeholder="Write or paste a reusable prompt..." class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-gemini-bgDark border border-gray-300 dark:border-gemini-borderDark text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"></textarea>
+              <div class="flex justify-end gap-2">
+                <button id="cancel-add-prompt-btn" type="button" class="px-3 py-2 rounded-lg text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gemini-surfaceHoverDark">Cancel</button>
+                <button type="submit" class="rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-sm font-medium text-white">Save Prompt</button>
+              </div>
+            </form>
+            <div id="library-list" class="grid gap-3 sm:grid-cols-2"></div>
+          </div>
+        </div>
+      </div>
       <textarea
         id="system-prompt-input"
         rows="6"
@@ -439,6 +535,7 @@
 
       const STORAGE_KEY = 'universal-ai-chats';
       const SETTINGS_KEY = 'universal-ai-settings';
+      const PROMPTS_KEY = 'universal-ai-prompts';
       const ACCOUNTS_KEY = 'chatbot-gptpro-browser-accounts';
       const SESSION_KEY = 'chatbot-gptpro-browser-session';
       const defaultSettings = {
@@ -447,12 +544,35 @@
         visionModel: 'google/gemini-2.5-flash',
         globalSystemPrompt: ''
       };
+      const builtInPrompts = [
+        {
+          id: 'writing-assistant',
+          title: 'Writing Assistant',
+          body: 'Improve the following text for clarity, tone, and grammar. Keep the meaning unchanged. Present a polished rewrite, then briefly explain the main changes.'
+        },
+        {
+          id: 'code-review',
+          title: 'Code Reviewer',
+          body: 'Review the following code. Identify bugs, edge cases, security concerns, and maintainability issues. Prioritize findings and include concise code suggestions.'
+        },
+        {
+          id: 'explain-simply',
+          title: 'Explain Simply',
+          body: 'Explain the following topic in clear, simple language. Start with a one-sentence summary, then use a short example and define unfamiliar terms.'
+        },
+        {
+          id: 'brainstorm',
+          title: 'Brainstorm Ideas',
+          body: 'Generate 10 diverse, practical ideas for the following goal. Include a short rationale for each and highlight the strongest option.'
+        }
+      ];
 
       const el = (id) => document.getElementById(id);
       let chats = [];
       let activeChatId = null;
       let currentUser = null;
       let settings = { ...defaultSettings };
+      let customPrompts = [];
       let abortController = null;
       let pendingAttachments = [];
       let editingMessage = null;
@@ -541,7 +661,7 @@
       function migrateLegacyData(userId, isFirstAccount) {
         if (!isFirstAccount) return [];
         const migratedKeys = [];
-        for (const key of [STORAGE_KEY, SETTINGS_KEY]) {
+        for (const key of [STORAGE_KEY, SETTINGS_KEY, PROMPTS_KEY]) {
           const value = localStorage.getItem(key);
           if (value !== null) {
             localStorage.setItem(`${key}:${userId}`, value);
@@ -657,6 +777,10 @@
         chats = Array.isArray(storedChats) ? storedChats : [];
         const storedSettings = safeParse(localStorage.getItem(scopedStorageKey(SETTINGS_KEY)), {});
         settings = { ...defaultSettings, ...storedSettings };
+        const storedPrompts = safeParse(localStorage.getItem(scopedStorageKey(PROMPTS_KEY)), []);
+        customPrompts = Array.isArray(storedPrompts)
+          ? storedPrompts.filter((prompt) => prompt && typeof prompt.title === 'string' && typeof prompt.body === 'string')
+          : [];
         if (settings.model === 'deepseek/deepseek-r1:free') {
           settings.model = defaultSettings.model;
           saveSettings();
@@ -670,6 +794,10 @@
 
       function saveSettings() {
         localStorage.setItem(scopedStorageKey(SETTINGS_KEY), JSON.stringify(settings));
+      }
+
+      function savePrompts() {
+        localStorage.setItem(scopedStorageKey(PROMPTS_KEY), JSON.stringify(customPrompts));
       }
 
       function escapeHtml(value) {
@@ -881,6 +1009,40 @@
         openModal(el('system-prompt-modal'));
       }
 
+      function renderLibrary(search = '') {
+        const query = search.trim().toLowerCase();
+        const prompts = [...builtInPrompts, ...customPrompts].filter((prompt) =>
+          !query || `${prompt.title} ${prompt.body}`.toLowerCase().includes(query)
+        );
+        const list = el('library-list');
+        if (!prompts.length) {
+          list.innerHTML = '<p class="sm:col-span-2 px-3 py-6 text-sm text-center text-gray-500 dark:text-gray-400">No prompts found</p>';
+          return;
+        }
+        list.innerHTML = prompts.map((prompt) => {
+          const custom = !prompt.id?.startsWith('built-in-') && !builtInPrompts.some((item) => item.id === prompt.id);
+          return `
+            <article class="rounded-xl border border-gray-200 dark:border-gemini-borderDark p-4 flex flex-col">
+              <div class="flex items-start justify-between gap-3">
+                <h3 class="font-semibold text-sm text-gray-900 dark:text-gray-100">${escapeHtml(prompt.title)}</h3>
+                ${custom ? `<button type="button" data-delete-prompt-id="${escapeHtml(prompt.id)}" class="text-xs text-gray-400 hover:text-red-500" aria-label="Delete ${escapeHtml(prompt.title)}">Delete</button>` : ''}
+              </div>
+              <p class="mt-2 text-xs leading-relaxed text-gray-500 dark:text-gray-400 line-clamp-3">${escapeHtml(prompt.body)}</p>
+              <button type="button" data-use-prompt-id="${escapeHtml(prompt.id)}" class="mt-4 rounded-lg bg-gray-100 dark:bg-gemini-bgDark hover:bg-gray-200 dark:hover:bg-gemini-surfaceHoverDark px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 transition">
+                Use Prompt
+              </button>
+            </article>
+          `;
+        }).join('');
+      }
+
+      function openLibrary() {
+        el('library-search').value = '';
+        el('add-prompt-form').classList.add('hidden');
+        renderLibrary();
+        openModal(el('library-modal'));
+      }
+
       function closeSidebar() {
         el('sidebar').classList.add('-translate-x-full');
         el('sidebar-backdrop').classList.add('hidden');
@@ -1087,6 +1249,51 @@
         renderMessages();
 
         el('new-chat-btn').addEventListener('click', createChat);
+        el('open-library-btn').addEventListener('click', openLibrary);
+        el('close-library-btn').addEventListener('click', () => closeModal(el('library-modal')));
+        el('library-search').addEventListener('input', (event) => renderLibrary(event.target.value));
+        el('show-add-prompt-btn').addEventListener('click', () => {
+          el('add-prompt-form').classList.remove('hidden');
+          el('prompt-title-input').focus();
+        });
+        el('cancel-add-prompt-btn').addEventListener('click', () => {
+          el('add-prompt-form').reset();
+          el('add-prompt-form').classList.add('hidden');
+        });
+        el('add-prompt-form').addEventListener('submit', (event) => {
+          event.preventDefault();
+          const title = el('prompt-title-input').value.trim();
+          const body = el('prompt-body-input').value.trim();
+          if (!title || !body) return;
+          customPrompts.unshift({
+            id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+            title,
+            body
+          });
+          savePrompts();
+          event.currentTarget.reset();
+          event.currentTarget.classList.add('hidden');
+          el('library-search').value = '';
+          renderLibrary();
+        });
+        el('library-list').addEventListener('click', (event) => {
+          const deleteButton = event.target.closest('[data-delete-prompt-id]');
+          if (deleteButton) {
+            customPrompts = customPrompts.filter((prompt) => prompt.id !== deleteButton.dataset.deletePromptId);
+            savePrompts();
+            renderLibrary(el('library-search').value);
+            return;
+          }
+          const useButton = event.target.closest('[data-use-prompt-id]');
+          if (!useButton) return;
+          const prompt = [...builtInPrompts, ...customPrompts].find((item) => item.id === useButton.dataset.usePromptId);
+          if (!prompt) return;
+          el('user-input').value = prompt.body;
+          el('user-input').dispatchEvent(new Event('input'));
+          closeModal(el('library-modal'));
+          closeSidebar();
+          el('user-input').focus();
+        });
         el('messages-container').addEventListener('click', (event) => {
           const editButton = event.target.closest('[data-edit-message]');
           if (!editButton) return;
